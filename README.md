@@ -40,9 +40,12 @@ Get **DP832-Control-win64.zip** from [Releases](../../releases), unzip and run `
 No Python needed. Windows may show a SmartScreen warning because the app is not code-signed:
 click **More info → Run anyway**.
 
-**macOS / Linux:** there is no ready-made build yet; run it from source (needs Python 3.9+, see below):
-`pip3 install -r requirements.txt`, then `python3 dp_gui.py`. Use the LAN connection — it needs no drivers.
-macOS has not been tested on real hardware yet; reports are welcome in Issues.
+**macOS (Apple Silicon, M1 and newer):** get **DP832-Control-macOS-arm64.zip**, unzip and drag *DP832 Control* to Applications.
+The app is not signed by Apple, so on first launch macOS blocks it: open *System Settings → Privacy & Security*,
+scroll down and click **Open Anyway** (or run `xattr -dr com.apple.quarantine "/Applications/DP832 Control.app"` in Terminal).
+Tested on macOS with a real DP832 over LAN.
+
+**Intel Mac / Linux:** run from source (Python 3.9+): `pip3 install -r requirements.txt`, then `python3 dp_gui.py`. Use LAN — no drivers needed.
 
 ## Connecting the supply
 
