@@ -1,4 +1,4 @@
-name: Build Windows EXE
+name: Build
 
 on:
   push:
@@ -6,6 +6,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Attach the macOS build to this existing release tag (empty = artifact only)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -37,3 +42,29 @@ jobs:
         with:
           tag_name: ${{ github.event.release.tag_name || github.ref_name }}
           files: DP832-Control-win64.zip
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip pyinstaller pillow -r requirements.txt
+      - name: Build
+        run: python -m PyInstaller --noconfirm --clean --windowed --name "DP832 Control" --icon assets/avava_icon_1024.png --add-data "dp832.ico:." --osx-bundle-identifier com.avavalab.dp832control --collect-submodules pyvisa --exclude-module pyvisa.testsuite --exclude-module numpy --exclude-module tkinter dp_gui.py
+      - name: Package
+        run: |
+          ditto -c -k --keepParent "dist/DP832 Control.app" DP832-Control-macOS-arm64.zip
+          ls -la DP832-Control-macOS-arm64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DP832-Control-macOS-arm64
+          path: DP832-Control-macOS-arm64.zip
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+          files: DP832-Control-macOS-arm64.zip

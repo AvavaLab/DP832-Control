@@ -8,7 +8,14 @@ import os
 import sys
 
 # у собранного .exe настройки лежат рядом с ним, а не во внутренней папке _internal
-HERE = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
+if getattr(sys, "frozen", False) and sys.platform == "darwin":
+    # inside a macOS .app bundle nothing may be written; keep settings and logs in Application Support
+    HERE = os.path.join(os.path.expanduser("~/Library/Application Support"), "DP832 Control")
+    os.makedirs(HERE, exist_ok=True)
+elif getattr(sys, "frozen", False):
+    HERE = os.path.dirname(sys.executable)
+else:
+    HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = os.path.join(HERE, "settings.json")
 LANG = "ru"
 _TR = None
