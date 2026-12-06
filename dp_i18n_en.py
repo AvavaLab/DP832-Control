@@ -24,6 +24,8 @@ EN = {
     'Блок питания': 'Power supply',
     'В программе есть напряжение выше предела канала CH%d (%.1f V).': 'The program contains a voltage above the CH%d limit (%.1f V).',
     'ВАХ / развёртка': 'I-V / sweep',
+    'Включить выход': 'Turn output on',
+    'Выключить выход': 'Turn output off',
     'ВКЛ': 'ON',
     'ВЫКЛ': 'OFF',
     'ВЫКЛЮЧИТЬ ВСЕ ВЫХОДЫ  (F12)': 'ALL OUTPUTS OFF  (F12)',
