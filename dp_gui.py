@@ -1248,6 +1248,18 @@ class Main(QMainWindow):
         self.refresh_timer.timeout.connect(self.graph.refresh)
         self.refresh_timer.start(500)
         self._kind_changed(self.kind.currentIndex())
+        self._fit_combos()
+
+    def _fit_combos(self):
+        """Выпадающие списки шириной по самому длинному пункту (на macOS стиль иначе их обрезает)."""
+        for cb in self.findChildren(QComboBox):
+            if cb.isEditable():
+                continue
+            fm = cb.fontMetrics()
+            w = max([fm.horizontalAdvance(cb.itemText(i)) for i in range(cb.count())] + [30])
+            cb.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+            cb.setMinimumWidth(w + 44)
+            cb.view().setMinimumWidth(w + 36)
 
     # --- верхняя панель
     def _build_bar(self):
