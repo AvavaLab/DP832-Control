@@ -17,6 +17,7 @@ readable display and access to the built-in timer, delayer and protection featur
 
 ## Features
 
+- **Big display (F11)** — huge V / A / W of all channels full-screen; **↗** on a channel opens it in its own always-on-top window that you can stretch over a second monitor; drag a channel by its name to reorder
 - **Three channel cards** — big V / A / W readouts, CV/CC indicator, output on/off, setpoints with mouse-wheel
   adjustment (Ctrl = ×10), quick voltage buttons, OVP/OCP with trip indicator and reset, CH1→CH2 tracking.
 - **Charge and energy counters** — mAh and Wh per channel (handy for charging batteries or measuring a device's consumption).

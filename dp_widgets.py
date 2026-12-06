@@ -5,8 +5,8 @@
 import math
 import time
 
-from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPainterPath, QPen
+from PyQt6.QtCore import QMimeData, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QDrag, QFont, QFontDatabase, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (QCheckBox, QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
                              QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
@@ -168,6 +168,8 @@ class Spin(QDoubleSpinBox):
 
 class ChannelCard(QFrame):
     """Один канал: показания, установка U/I, выход, защиты, счётчик энергии."""
+    detach = pyqtSignal(int)          # открыть канал в отдельном окне
+
     def __init__(self, ch, post):
         super().__init__()
         self.ch = ch
@@ -184,10 +186,19 @@ class ChannelCard(QFrame):
         name = QLabel("CH%d" % ch)
         name.setFont(sans(15, True))
         name.setStyleSheet("color:%s;" % col)
+        name.setCursor(Qt.CursorShape.OpenHandCursor)
+        name.setToolTip(tr("Перетащите, чтобы поменять каналы местами"))
+        name.mousePressEvent = self._start_drag
         head.addWidget(name)
         rated = muted(lim["rated"])
         head.addWidget(rated)
         head.addStretch(1)
+        pop = QPushButton("↗")
+        pop.setFixedSize(28, 28)
+        pop.setToolTip(tr("Открыть канал в отдельном окне с крупными цифрами"))
+        pop.setCursor(Qt.CursorShape.PointingHandCursor)
+        pop.clicked.connect(lambda: self.detach.emit(self.ch))
+        head.addWidget(pop)
         self.badge = QLabel("—")
         self.badge.setFont(mono(10, True))
         self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -211,6 +222,7 @@ class ChannelCard(QFrame):
         self.v_lbl = QLabel("0.000")
         self.i_lbl = QLabel("0.000")
         self.p_lbl = QLabel("0.000")
+        self._units = []
         for row, (lbl, unit, size) in enumerate([(self.v_lbl, "V", 21), (self.i_lbl, "A", 21), (self.p_lbl, "W", 12)]):
             lbl.setFont(mono(size, True))
             lbl.setStyleSheet("color:%s; border:none;" % col)
@@ -218,6 +230,7 @@ class ChannelCard(QFrame):
             u = QLabel(unit)
             u.setFont(mono(max(11, size // 2)))
             u.setStyleSheet("color:%s; border:none;" % MUTED)
+            self._units.append(u)
             g.addWidget(lbl, row, 0)
             g.addWidget(u, row, 1, Qt.AlignmentFlag.AlignBottom)
         g.setColumnStretch(0, 1)
@@ -296,6 +309,29 @@ class ChannelCard(QFrame):
         lay.addStretch(1)
         self.set_enabled(False)
 
+    def _start_drag(self, e):
+        if e.button() != Qt.MouseButton.LeftButton:
+            return
+        drag = QDrag(self)
+        md = QMimeData()
+        md.setText("dp832-ch:%d" % self.ch)
+        drag.setMimeData(md)
+        drag.setPixmap(self.grab().scaledToWidth(220, Qt.TransformationMode.SmoothTransformation))
+        drag.exec(Qt.DropAction.MoveAction)
+
+    def resizeEvent(self, e):
+        # цифры растут вместе с карточкой (большой монитор - большие цифры)
+        px = int(max(26, min(self.width() * 0.085, 80)))
+        for lbl, k in ((self.v_lbl, 1.0), (self.i_lbl, 1.0), (self.p_lbl, 0.55)):
+            f = lbl.font()
+            f.setPixelSize(max(14, int(px * k)))
+            lbl.setFont(f)
+        for u, k in zip(self._units, (0.5, 0.5, 0.4)):
+            f = u.font()
+            f.setPixelSize(max(13, int(px * k)))
+            u.setFont(f)
+        super().resizeEvent(e)
+
     def _toggle_out(self, on):
         self.post(lambda d: d.output(self.ch, on))
 
@@ -361,6 +397,144 @@ class ChannelCard(QFrame):
 
 
 # --- график по времени ------------------------------------------------------------
+class BigReadout(QFrame):
+    """Крупное табло одного канала: V / A / W во весь размер, режим и клавиша ВКЛ/ВЫКЛ."""
+    def __init__(self, ch, post):
+        super().__init__()
+        self.ch, self.post, self._on = ch, post, False
+        col = CH[ch]
+        self.setObjectName("Panel")
+        self.setStyleSheet("QFrame#Panel { border:1px solid %s; background:%s; }" % (STRONG, WELL))
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(14, 8, 14, 10)
+        head = QHBoxLayout()
+        self.name = QLabel("CH%d  <span style='color:%s'>%s</span>" % (ch, MUTED, LIMITS[ch]["rated"]))
+        self.name.setStyleSheet("color:%s; border:none; background:transparent;" % col)
+        head.addWidget(self.name)
+        head.addStretch(1)
+        self.badge = QLabel("—")
+        self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        head.addWidget(self.badge)
+        self.key = QPushButton(tr("ВКЛ") + "\n" + tr("ВЫКЛ"))
+        self.key.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.key.clicked.connect(lambda: self.post(lambda d: d.output(self.ch, not self._on)))
+        head.addWidget(self.key)
+        lay.addLayout(head)
+        self.rows = []
+        for unit, k in (("V", 1.0), ("A", 1.0), ("W", 0.6)):
+            r = QHBoxLayout()
+            val = QLabel("0.000")
+            val.setStyleSheet("color:%s; border:none; background:transparent;" % col)
+            val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            val.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+            val.setMinimumSize(10, 10)
+            u = QLabel(unit)
+            u.setStyleSheet("color:%s; border:none; background:transparent;" % MUTED)
+            r.addWidget(val, 1)
+            r.addWidget(u, 0, Qt.AlignmentFlag.AlignBottom)
+            lay.addLayout(r, int(k * 10))
+            self.rows.append((val, u, k))
+        self._paint(False)
+
+    def _paint(self, on):
+        self._on = on
+        if on:
+            st = "background:#a6f51e; border:1px solid #c8ff5a; color:#0b1a00;"
+        else:
+            st = "background:#22343b; border:1px solid #3a525b; color:%s;" % MUTED
+        self.key.setStyleSheet(st + "border-radius:6px;")
+
+    def set_enabled(self, on):
+        self.key.setEnabled(on)
+
+    def minimumSizeHint(self):
+        return QSize(160, 140)        # шрифты подстраиваются, окно можно сжать как угодно
+
+    def sizeHint(self):
+        return QSize(400, 300)
+
+    def resizeEvent(self, e):
+        w, h = self.width(), self.height()
+        px = int(max(24, min(w / 5.0, h / 4.2)))      # 7 знаков по ширине, 3 строки + шапка по высоте
+        for val, u, k in self.rows:
+            f = mono(10, True); f.setPixelSize(int(px * k)); val.setFont(f)
+            f = mono(10); f.setPixelSize(max(12, int(px * k * 0.42))); u.setFont(f)
+        hp = max(14, int(px * 0.28))
+        f = sans(10, True); f.setPixelSize(hp); self.name.setFont(f)
+        f = mono(10, True); f.setPixelSize(int(hp * 0.8)); self.badge.setFont(f)
+        self.badge.setFixedWidth(int(hp * 2.6))
+        f = sans(9, True); f.setPixelSize(max(10, int(hp * 0.55))); self.key.setFont(f)
+        fm = self.key.fontMetrics()
+        tw = max(fm.horizontalAdvance(tr("ВКЛ")), fm.horizontalAdvance(tr("ВЫКЛ"))) + 16
+        self.key.setFixedSize(max(int(hp * 3.0), tw), max(int(hp * 2.0), fm.height() * 2 + 10))
+        super().resizeEvent(e)
+
+    def show_status(self, st):
+        v, i, p = st["v"], st["i"], st["p"]
+        self.rows[0][0].setText("%.3f" % v)
+        self.rows[1][0].setText("%.4f" % i if i < 1 else "%.3f" % i)
+        self.rows[2][0].setText("%.3f" % p)
+        on = st["on"]
+        self._paint(on)
+        if on:
+            mode = st.get("mode", "CV")
+            c = {"CV": GOOD, "CC": WARN}.get(mode, BAD)
+            self.badge.setText(mode)
+        else:
+            c = FAINT
+            self.badge.setText("—")
+        self.badge.setStyleSheet("color:%s; border:1px solid %s; border-radius:3px;" % (c, c if on else BORDER))
+
+
+class BigWindow(QWidget):
+    """Отдельное окно с крупными цифрами: табло всех каналов или один канал «картинка в картинке».
+    F11 - во весь экран, Esc - выйти из полноэкранного, F12 - выключить все выходы."""
+    closed = pyqtSignal(object)
+
+    def __init__(self, channels, post, all_off, on_top=False, title=""):
+        flags = Qt.WindowType.Window
+        if on_top:
+            flags |= Qt.WindowType.WindowStaysOnTopHint
+        super().__init__(None, flags)
+        self.setWindowTitle(title)
+        self.setStyleSheet("background:%s;" % WINDOW)
+        self.box = QHBoxLayout(self)
+        self.box.setContentsMargins(8, 8, 8, 8)
+        self.box.setSpacing(8)
+        self.readouts = {}
+        for ch in channels:
+            r = BigReadout(ch, post)
+            self.box.addWidget(r, 1)
+            self.readouts[ch] = r
+        from PyQt6.QtGui import QKeySequence, QShortcut
+        QShortcut(QKeySequence("F11"), self, activated=self.toggle_full)
+        QShortcut(QKeySequence("Esc"), self, activated=lambda: self.isFullScreen() and self.showNormal())
+        QShortcut(QKeySequence("F12"), self, activated=all_off)
+
+    def toggle_full(self):
+        self.showNormal() if self.isFullScreen() else self.showFullScreen()
+
+    def resizeEvent(self, e):
+        # окно вытянуто вверх - каналы друг под другом, вширь - рядом
+        d = QHBoxLayout.Direction.TopToBottom if self.height() > self.width() * 1.1 else QHBoxLayout.Direction.LeftToRight
+        if len(self.readouts) > 1 and self.box.direction() != d:
+            self.box.setDirection(d)
+        super().resizeEvent(e)
+
+    def show_status(self, st):
+        for ch, r in self.readouts.items():
+            r.show_status(st[ch])
+
+    def set_enabled(self, on):
+        for r in self.readouts.values():
+            r.set_enabled(on)
+
+    def closeEvent(self, e):
+        self.closed.emit(self)
+        super().closeEvent(e)
+
+
 class TimePlot(QWidget):
     """Самописец: U, I или P трёх каналов по времени. Наведите мышь - покажет значения."""
     def __init__(self):

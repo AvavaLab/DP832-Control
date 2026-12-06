@@ -30,7 +30,7 @@ import dp_widgets as W
 from dp_link import CHANNELS, DP832, LIMITS, LinkError
 
 APP = "DP832 Control"
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 DONATE_URL = "https://send.monobank.ua/jar/2zZwypswRh"
 HERE = dp_i18n.HERE
 LOGDIR = os.path.join(HERE, "журналы")
@@ -1106,8 +1106,8 @@ class SettingsTab(QWidget):
         self.rate.setCurrentIndex(1)
         self.rate.activated.connect(lambda i: setattr(self.win.worker, "period", self.rates[i][0]))
         g.addRow(tr("Опрос блока"), self.rate)
-        g.addRow(W.muted(tr("Горячие клавиши: F12 - выключить все выходы. Колесо мыши над числом меняет значение, "
-                            "с Ctrl - в 10 раз быстрее."), wrap=True))
+        g.addRow(W.muted(tr("Горячие клавиши: F12 - выключить все выходы, F11 - табло (в табло F11 - на весь экран, Esc - выйти). "
+                            "Колесо мыши над числом меняет значение, с Ctrl - в 10 раз быстрее."), wrap=True))
         g.addRow(W.muted("%s %s · RIGOL DP832 / DP832A" % (APP, VERSION)))
         beer = QLabel('<a href="%s" style="color:%s;">%s</a>' % (DONATE_URL, W.WARN, tr("Понравилась программа? Угостите автора пивом 🍺")))
         beer.setOpenExternalLinks(True)
@@ -1143,6 +1143,32 @@ class SettingsTab(QWidget):
 # =============================================================================
 # главное окно
 # =============================================================================
+class CardRow(QWidget):
+    """Ряд карточек каналов: карточку можно перетащить за название на место другой."""
+    def __init__(self, main):
+        super().__init__()
+        self.main = main
+        self.setAcceptDrops(True)
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().text().startswith("dp832-ch:"):
+            e.acceptProposedAction()
+
+    def dragMoveEvent(self, e):
+        e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        ch = int(e.mimeData().text().split(":")[1])
+        x = e.position().x()
+        target = None
+        for c in self.main.cards.values():
+            if c.geometry().left() <= x <= c.geometry().right():
+                target = c.ch
+        if target is not None:
+            self.main.move_card(ch, target)
+        e.acceptProposedAction()
+
+
 class Main(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -1163,16 +1189,20 @@ class Main(QMainWindow):
         v.addLayout(self._build_bar())
 
         split = QSplitter(Qt.Orientation.Vertical)
-        cards_w = QWidget()
-        cl = QHBoxLayout(cards_w)
+        cards_w = CardRow(self)
+        self.cards_layout = cl = QHBoxLayout(cards_w)
         cl.setContentsMargins(0, 0, 0, 0)
         cl.setSpacing(8)
         self.cards = {}
+        self.big_windows = []
         for ch in CHANNELS:
             c = W.ChannelCard(ch, self.worker.post)
             c.reset_e.clicked.connect(lambda _x, ch=ch: self._reset_energy(ch))
-            cl.addWidget(c, 1)
+            c.detach.connect(self.open_channel_window)
             self.cards[ch] = c
+        order = [ch for ch in self.settings_store.get("order", CHANNELS) if ch in CHANNELS]
+        for ch in order + [ch for ch in CHANNELS if ch not in order]:
+            cl.addWidget(self.cards[ch], 1)
         split.addWidget(cards_w)
 
         self.tabs = QTabWidget()
@@ -1213,6 +1243,7 @@ class Main(QMainWindow):
         w.start()
         self.scan_done_sig = None
         QShortcut(QKeySequence("F12"), self, activated=self.all_off)
+        QShortcut(QKeySequence("F11"), self, activated=self.open_board)
         self.refresh_timer = QTimer(self)
         self.refresh_timer.timeout.connect(self.graph.refresh)
         self.refresh_timer.start(500)
@@ -1246,6 +1277,10 @@ class Main(QMainWindow):
         self.dev_lbl.setFont(W.mono(9))
         self.dev_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         bar.addWidget(self.dev_lbl, 1)
+        board = QPushButton(tr("Табло (F11)"))
+        board.setToolTip(tr("Крупные цифры всех каналов в отдельном окне, на весь экран"))
+        board.clicked.connect(self.open_board)
+        bar.addWidget(board)
         off = QPushButton(tr("ВЫКЛЮЧИТЬ ВСЕ ВЫХОДЫ  (F12)"))
         off.setObjectName("Danger")
         off.clicked.connect(self.all_off)
@@ -1328,7 +1363,7 @@ class Main(QMainWindow):
         opts = info.get("options", "")
         self.dev_lbl.setText(("%s · %s · " + tr("ПО") + " %s · %s") % (info["model"], info["serial"], info["firmware"], info["address"]))
         self.sett.info.setText("%s\n%s: %s" % (info["idn"], tr("Опции"), opts or "—"))
-        for c in self.cards.values():
+        for c in list(self.cards.values()) + self.big_windows:
             c.set_enabled(True)
         self.statusBar().showMessage(tr("Подключено: ") + info["idn"], 10000)
         self.last_t = None
@@ -1338,7 +1373,7 @@ class Main(QMainWindow):
         self.conn_btn.setEnabled(True)
         self.conn_btn.setText(tr("Подключить"))
         self.dev_lbl.setText("")
-        for c in self.cards.values():
+        for c in list(self.cards.values()) + self.big_windows:
             c.set_enabled(False)
         self.statusBar().showMessage(reason or tr("Отключено"))
 
@@ -1353,6 +1388,8 @@ class Main(QMainWindow):
         for ch in CHANNELS:
             self.cards[ch].show_status(st[ch])
             self.cards[ch].show_energy(*self.energy[ch])
+        for bw in self.big_windows:
+            bw.show_status(st)
         smp = (t, {ch: (st[ch]["v"], st[ch]["i"], st[ch]["p"]) for ch in CHANNELS})
         self.graph.plot.samples.append(smp)
         if len(self.graph.plot.samples) > 400000:
@@ -1373,6 +1410,48 @@ class Main(QMainWindow):
     def on_settings(self, s):
         for ch in CHANNELS:
             self.cards[ch].show_settings(s[ch])
+
+    # --- крупные окна
+    def _add_big(self, bw):
+        bw.set_enabled(self.connected)
+        bw.closed.connect(lambda w: w in self.big_windows and self.big_windows.remove(w))
+        self.big_windows.append(bw)
+
+    def open_board(self):
+        for bw in self.big_windows:
+            if len(bw.readouts) == len(CHANNELS):
+                bw.raise_(); bw.activateWindow()
+                return
+        bw = W.BigWindow(self.channel_order(), self.worker.post, self.all_off,
+                         title="%s · %s" % (APP, tr("Табло")))
+        self._add_big(bw)
+        bw.resize(1200, 600)
+        bw.showFullScreen()
+
+    def open_channel_window(self, ch):
+        bw = W.BigWindow([ch], self.worker.post, self.all_off, on_top=True, title="DP832 · CH%d" % ch)
+        self._add_big(bw)
+        bw.resize(420, 300)
+        bw.show()
+
+    def channel_order(self):
+        lay = self.cards_layout
+        return [lay.itemAt(i).widget().ch for i in range(lay.count())]
+
+    def move_card(self, ch, target_ch):
+        """Поменять местами два канала в ряду и запомнить порядок."""
+        if ch == target_ch:
+            return
+        order = self.channel_order()
+        i, j = order.index(ch), order.index(target_ch)
+        order[i], order[j] = order[j], order[i]
+        lay = self.cards_layout
+        for c in order:
+            lay.removeWidget(self.cards[c])
+        for c in order:
+            lay.addWidget(self.cards[c], 1)
+        self.settings_store["order"] = order
+        dp_i18n.save_settings(self.settings_store)
 
     def _reset_energy(self, ch):
         self.energy[ch] = [0.0, 0.0]
@@ -1400,6 +1479,8 @@ class Main(QMainWindow):
             self.csv_file = self.csv_writer = None
 
     def closeEvent(self, e):
+        for bw in list(self.big_windows):
+            bw.close()
         self.toggle_csv(False)
         self.worker.stop()
         super().closeEvent(e)
