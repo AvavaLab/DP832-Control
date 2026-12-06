@@ -43,8 +43,8 @@ SANS = "DejaVu Sans"
 def setup_fonts():
     global MONO, SANS
     have = set(QFontDatabase.families())
-    MONO = next((f for f in ["JetBrains Mono", "Cascadia Mono", "Consolas", "DejaVu Sans Mono"] if f in have), MONO)
-    SANS = next((f for f in ["Inter", "Segoe UI", "DejaVu Sans"] if f in have), SANS)
+    MONO = next((f for f in ["JetBrains Mono", "Cascadia Mono", "Consolas", "SF Mono", "Menlo", "DejaVu Sans Mono"] if f in have), MONO)
+    SANS = next((f for f in ["Inter", "Segoe UI", "Helvetica Neue", "DejaVu Sans"] if f in have), SANS)
     from PyQt6.QtWidgets import QApplication
     QApplication.setFont(sans(10))
 

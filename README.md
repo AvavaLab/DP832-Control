@@ -2,7 +2,7 @@
 
 <h1 align="center">DP832 Control</h1>
 
-<p align="center">A modern desktop app for the RIGOL DP832 / DP832A bench power supply.<br>
+<p align="center">A modern desktop app for <b>RIGOL DP832A</b> and <b>DP832</b> bench power supplies<br>(both models, including DP832 units with options unlocked) · Windows · macOS · Linux<br>
 English · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a></p>
 
 <p align="center"><a href="https://send.monobank.ua/jar/2zZwypswRh"><img src="https://img.shields.io/badge/%F0%9F%8D%BA_Buy_me_a_beer-Monobank-ffc52b?style=for-the-badge" alt="Buy me a beer"></a></p>
@@ -39,6 +39,10 @@ readable display and access to the built-in timer, delayer and protection featur
 Get **DP832-Control-win64.zip** from [Releases](../../releases), unzip and run `DP832 Control.exe`.
 No Python needed. Windows may show a SmartScreen warning because the app is not code-signed:
 click **More info → Run anyway**.
+
+**macOS / Linux:** there is no ready-made build yet; run it from source (needs Python 3.9+, see below):
+`pip3 install -r requirements.txt`, then `python3 dp_gui.py`. Use the LAN connection — it needs no drivers.
+macOS has not been tested on real hardware yet; reports are welcome in Issues.
 
 ## Connecting the supply
 

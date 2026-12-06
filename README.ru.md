@@ -2,7 +2,7 @@
 
 <h1 align="center">DP832 Control</h1>
 
-<p align="center">Современная программа для лабораторного блока питания RIGOL DP832 / DP832A.<br>
+<p align="center">Современная программа для лабораторных блоков питания <b>RIGOL DP832A</b> и <b>DP832</b><br>(обе модели, в том числе DP832 с разблокированными опциями) · Windows · macOS · Linux<br>
 <a href="README.md">English</a> · Русский · <a href="README.uk.md">Українська</a></p>
 
 <p align="center"><a href="https://send.monobank.ua/jar/2zZwypswRh"><img src="https://img.shields.io/badge/%F0%9F%8D%BA_%D0%A3%D0%B3%D0%BE%D1%81%D1%82%D0%B8%D1%82%D1%8C_%D0%BF%D0%B8%D0%B2%D0%BE%D0%BC-Monobank-ffc52b?style=for-the-badge" alt="Угостить пивом"></a></p>
@@ -39,6 +39,10 @@
 Скачайте **DP832-Control-win64.zip** со страницы [Releases](../../releases), распакуйте и запустите
 `DP832 Control.exe`. Python не нужен. Windows может показать предупреждение SmartScreen, потому что у программы нет
 платной цифровой подписи: нажмите **Подробнее → Выполнить в любом случае**.
+
+**macOS / Linux:** готовой сборки пока нет, программа запускается из исходников (нужен Python 3.9+):
+`pip3 install -r requirements.txt`, затем `python3 dp_gui.py`. Подключайтесь по сети (LAN) — драйверы не нужны.
+На macOS с реальным блоком ещё не проверялось — отзывы пишите в Issues.
 
 ## Подключение блока
 
