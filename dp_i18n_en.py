@@ -32,6 +32,7 @@ EN = {
     'Табло (F11)': 'Big display (F11)',
     'Крупные цифры всех каналов в отдельном окне, на весь экран': 'Big digits of all channels in a separate full-screen window',
     'Табло': 'Big display',
+    'Пресет для USB-разъёма: 5,10 В и защита OVP 5,5 В. Ограничение тока оставьте под устройство.': 'USB socket preset: 5.10 V and OVP protection at 5.5 V. Set the current limit for your device.',
     'ВКЛ': 'ON',
     'ВЫКЛ': 'OFF',
     'ВЫКЛЮЧИТЬ ВСЕ ВЫХОДЫ  (F12)': 'ALL OUTPUTS OFF  (F12)',

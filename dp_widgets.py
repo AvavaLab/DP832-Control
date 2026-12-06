@@ -256,6 +256,12 @@ class ChannelCard(QFrame):
             b.setObjectName("Small")
             b.clicked.connect(lambda _c, v=v: self._quick(v))
             quick.addWidget(b)
+        if ch == 3:
+            usb = QPushButton("USB 5V")
+            usb.setObjectName("Small")
+            usb.setToolTip(tr("Пресет для USB-разъёма: 5,10 В и защита OVP 5,5 В. Ограничение тока оставьте под устройство."))
+            usb.clicked.connect(self._usb_preset)
+            quick.addWidget(usb)
         quick.addStretch(1)
         lay.addLayout(quick)
 
@@ -345,6 +351,10 @@ class ChannelCard(QFrame):
             tip = tr("Выход выключен — нажмите, чтобы включить")
         self.out_btn.setStyleSheet(st + "padding:1px; border-radius:4px;")
         self.out_btn.setToolTip(tip)
+
+    def _usb_preset(self):
+        self.v_set.setValue(5.10)
+        self.post(lambda d: (d.set_ovp(self.ch, 5.5, True), d.set_voltage(self.ch, 5.10)))
 
     def _quick(self, v):
         self.v_set.setValue(v)
