@@ -194,9 +194,9 @@ class ChannelCard(QFrame):
         self.badge.setFixedWidth(40)
         head.addWidget(self.badge)
         # one button like the On/Off key on the supply: "ВКЛ/ВЫКЛ", green when on, red when off
-        self.out_btn = QPushButton(tr("ВКЛ/ВЫКЛ"))
-        self.out_btn.setFixedWidth(96)
-        self.out_btn.setFont(sans(9, True))
+        self.out_btn = QPushButton(tr("ВКЛ") + "\n" + tr("ВЫКЛ"))
+        self.out_btn.setFixedSize(58, 40)
+        self.out_btn.setFont(sans(8, True))
         self.out_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.out_btn.clicked.connect(lambda: self._toggle_out(not self._out_on))
         head.addWidget(self.out_btn)
@@ -301,13 +301,13 @@ class ChannelCard(QFrame):
 
     def _paint_out(self, on):
         self._out_on = on
-        if on:
-            st = "background:%s; border:1px solid %s; color:#06140c;" % (GOOD, GOOD)
+        if on:   # lit key, lime green as on the supply
+            st = "background:#a6f51e; border:1px solid #c8ff5a; color:#0b1a00;"
             tip = tr("Выход включён — нажмите, чтобы выключить")
-        else:
-            st = "background:%s; border:1px solid %s; color:%s;" % (BAD_DIM, BAD, BAD)
+        else:    # unlit key
+            st = "background:#22343b; border:1px solid #3a525b; color:%s;" % MUTED
             tip = tr("Выход выключен — нажмите, чтобы включить")
-        self.out_btn.setStyleSheet(st + "padding:3px 2px;")
+        self.out_btn.setStyleSheet(st + "padding:1px; border-radius:4px;")
         self.out_btn.setToolTip(tip)
 
     def _quick(self, v):
