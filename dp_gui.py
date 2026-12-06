@@ -30,7 +30,7 @@ import dp_widgets as W
 from dp_link import CHANNELS, DP832, LIMITS, LinkError
 
 APP = "DP832 Control"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 DONATE_URL = "https://send.monobank.ua/jar/2zZwypswRh"
 HERE = dp_i18n.HERE
 LOGDIR = os.path.join(HERE, "журналы")
