@@ -193,20 +193,13 @@ class ChannelCard(QFrame):
         self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.badge.setFixedWidth(40)
         head.addWidget(self.badge)
-        # two-part switch: ВКЛ | ВЫКЛ, the active half is lit (green = on, red = off)
-        seg = QHBoxLayout()
-        seg.setSpacing(0)
-        self.on_btn = QPushButton(tr("ВКЛ"))
-        self.off_btn = QPushButton(tr("ВЫКЛ"))
-        for b, val in ((self.on_btn, True), (self.off_btn, False)):
-            b.setFixedWidth(48)
-            b.setFont(sans(9, True))
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.clicked.connect(lambda _=False, v=val: self._toggle_out(v))
-            seg.addWidget(b)
-        self.on_btn.setToolTip(tr("Включить выход"))
-        self.off_btn.setToolTip(tr("Выключить выход"))
-        head.addLayout(seg)
+        # one button like the On/Off key on the supply: "ВКЛ/ВЫКЛ", green when on, red when off
+        self.out_btn = QPushButton(tr("ВКЛ/ВЫКЛ"))
+        self.out_btn.setFixedWidth(96)
+        self.out_btn.setFont(sans(9, True))
+        self.out_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.out_btn.clicked.connect(lambda: self._toggle_out(not self._out_on))
+        head.addWidget(self.out_btn)
         self._paint_out(False)
         lay.addLayout(head)
 
@@ -307,18 +300,21 @@ class ChannelCard(QFrame):
         self.post(lambda d: d.output(self.ch, on))
 
     def _paint_out(self, on):
-        idle = "background:transparent; border:1px solid %s; color:%s;" % (BORDER, FAINT)
-        lit_on = "background:%s; border:1px solid %s; color:#06140c;" % (GOOD, GOOD)
-        lit_off = "background:%s; border:1px solid %s; color:%s;" % (BAD_DIM, BAD, BAD)
-        idle += "padding:3px 2px;"; lit_on += "padding:3px 2px;"; lit_off += "padding:3px 2px;"
-        self.on_btn.setStyleSheet((lit_on if on else idle) + "border-top-right-radius:0; border-bottom-right-radius:0;")
-        self.off_btn.setStyleSheet((idle if on else lit_off) + "border-top-left-radius:0; border-bottom-left-radius:0; border-left:none;")
+        self._out_on = on
+        if on:
+            st = "background:%s; border:1px solid %s; color:#06140c;" % (GOOD, GOOD)
+            tip = tr("Выход включён — нажмите, чтобы выключить")
+        else:
+            st = "background:%s; border:1px solid %s; color:%s;" % (BAD_DIM, BAD, BAD)
+            tip = tr("Выход выключен — нажмите, чтобы включить")
+        self.out_btn.setStyleSheet(st + "padding:3px 2px;")
+        self.out_btn.setToolTip(tip)
 
     def _quick(self, v):
         self.v_set.setValue(v)
 
     def set_enabled(self, on):
-        for w in (self.on_btn, self.off_btn, self.v_set, self.i_set, self.ovp_chk, self.ocp_chk, self.ovp_val, self.ocp_val):
+        for w in (self.out_btn, self.v_set, self.i_set, self.ovp_chk, self.ocp_chk, self.ovp_val, self.ocp_val):
             w.setEnabled(on)
 
     def show_status(self, st):
