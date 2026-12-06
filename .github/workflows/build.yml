@@ -1,0 +1,39 @@
+name: Build Windows EXE
+
+on:
+  push:
+    tags: ["v*"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip pyinstaller -r requirements.txt
+      - name: Build
+        run: python -m PyInstaller --noconfirm --clean --windowed --name "DP832 Control" --icon dp832.ico --add-data "dp832.ico;." --collect-submodules pyvisa --exclude-module pyvisa.testsuite --exclude-module numpy --exclude-module tkinter dp_gui.py
+      - name: Package
+        shell: pwsh
+        run: |
+          Copy-Item LICENSE "dist/DP832 Control/LICENSE.txt"
+          Compress-Archive -Force -Path "dist/DP832 Control" -DestinationPath "DP832-Control-win64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DP832-Control-win64
+          path: DP832-Control-win64.zip
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.release.tag_name || github.ref_name }}
+          files: DP832-Control-win64.zip
